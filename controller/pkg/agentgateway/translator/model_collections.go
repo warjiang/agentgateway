@@ -718,7 +718,11 @@ func translateModelLLMProvider(ctx RouteContext, owner *agentgateway.Agentgatewa
 	if err != nil {
 		return nil, err
 	}
-	provider := &api.AIBackend_Provider{Name: providerName, InlinePolicies: inlinePolicies}
+	provider := &api.AIBackend_Provider{
+		Name:           providerName,
+		InlinePolicies: inlinePolicies,
+		Tokenize:       ptr.OrEmpty(model.Tokenize),
+	}
 	if model.BaseURL != nil {
 		provider.BaseUrl = new(*model.BaseURL)
 	}

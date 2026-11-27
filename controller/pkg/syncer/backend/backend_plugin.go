@@ -518,7 +518,8 @@ func translateAIBackendPolicies(
 
 func translateLLMProvider(ctx plugins.PolicyCtx, namespace string, llm *agentgateway.LLMProvider, providerName string) (*api.AIBackend_Provider, error) {
 	provider := &api.AIBackend_Provider{
-		Name: providerName,
+		Name:     providerName,
+		Tokenize: ptr.OrEmpty(llm.Tokenize),
 	}
 
 	if llm.Host != "" {

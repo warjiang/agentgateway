@@ -2299,7 +2299,7 @@ pub(crate) fn backend_with_policies_from_proto(
 					let np = NamedAIProvider {
 						name: provider_name.clone(),
 						provider,
-						tokenize: false,
+						tokenize: provider_config.tokenize,
 						provider_backend,
 						host_override: connection.host_override,
 						path_override: provider_config.path_override.as_ref().map(strng::new),
@@ -6469,6 +6469,7 @@ mod tests {
 						base_url: None,
 						model_override: None,
 						provider_backend: None,
+						tokenize: true,
 						provider: Some(Provider::Vertex(Vertex {
 							model: None,
 							region: "".to_string(),
@@ -6491,6 +6492,10 @@ mod tests {
 			panic!("Expected AIProvider::Vertex");
 		};
 		assert!(vertex.region.is_none(), "empty region should map to None");
+		assert!(
+			provider.tokenize,
+			"tokenize should come from the xDS provider"
+		);
 		Ok(())
 	}
 
@@ -6516,6 +6521,7 @@ mod tests {
 						base_url: None,
 						model_override: None,
 						provider_backend: None,
+						tokenize: false,
 						provider: Some(Provider::Vertex(Vertex {
 							model: None,
 							region: "us-central1".to_string(),
@@ -6572,6 +6578,7 @@ mod tests {
 								},
 							)),
 						}),
+						tokenize: false,
 						provider: Some(Provider::Custom(Custom {
 							formats: vec![
 								ProviderFormatConfig {
@@ -6647,6 +6654,7 @@ mod tests {
 						base_url: Some("https://ollama.example/v2".to_string()),
 						model_override: Some("llama3.3".to_string()),
 						provider_backend: None,
+						tokenize: false,
 						provider: Some(Provider::ProviderPreset(ProviderPreset::Ollama as i32)),
 						inline_policies: vec![],
 					}],

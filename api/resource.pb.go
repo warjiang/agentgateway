@@ -17413,6 +17413,10 @@ type AIBackend_Provider struct {
 	ModelOverride *string `protobuf:"bytes,18,opt,name=model_override,json=modelOverride,proto3,oneof" json:"model_override,omitempty"`
 	// Used by the AgentgatewayBackend API. It may not be combined with endpoint overrides.
 	ProviderBackend *BackendReference `protobuf:"bytes,14,opt,name=provider_backend,json=providerBackend,proto3" json:"provider_backend,omitempty"`
+	// Count input tokens before forwarding the request. The count is used for
+	// token rate limits, and as the input usage when the provider reports none
+	// (for example, a stream the client closed before the final usage chunk).
+	Tokenize bool `protobuf:"varint,20,opt,name=tokenize,proto3" json:"tokenize,omitempty"`
 	// Types that are valid to be assigned to Provider:
 	//
 	//	*AIBackend_Provider_Openai
@@ -17508,6 +17512,13 @@ func (x *AIBackend_Provider) GetProviderBackend() *BackendReference {
 		return x.ProviderBackend
 	}
 	return nil
+}
+
+func (x *AIBackend_Provider) GetTokenize() bool {
+	if x != nil {
+		return x.Tokenize
+	}
+	return false
 }
 
 func (x *AIBackend_Provider) GetProvider() isAIBackend_Provider_Provider {
@@ -20395,7 +20406,7 @@ const file_resource_proto_rawDesc = "" +
 	"\x11agent_runtime_arn\x18\x01 \x01(\tR\x0fagentRuntimeArn\x12!\n" +
 	"\tqualifier\x18\x02 \x01(\tH\x00R\tqualifier\x88\x01\x01B\f\n" +
 	"\n" +
-	"_qualifier\"\xa9$\n" +
+	"_qualifier\"\xc5$\n" +
 	"\tAIBackend\x12[\n" +
 	"\x0fprovider_groups\x18\x01 \x03(\v22.agentgateway.dev.resource.AIBackend.ProviderGroupR\x0eproviderGroups\x1a6\n" +
 	"\fHostOverride\x12\x12\n" +
@@ -20472,7 +20483,7 @@ const file_resource_proto_rawDesc = "" +
 	"\x05model\x18\x02 \x01(\tH\x00R\x05model\x88\x01\x01\x120\n" +
 	"\x11provider_override\x18\x03 \x01(\tH\x01R\x10providerOverride\x88\x01\x01B\b\n" +
 	"\x06_modelB\x14\n" +
-	"\x12_provider_override\x1a\x89\n" +
+	"\x12_provider_override\x1a\xa5\n" +
 	"\n" +
 	"\bProvider\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12V\n" +
@@ -20482,7 +20493,8 @@ const file_resource_proto_rawDesc = "" +
 	"pathPrefix\x88\x01\x01\x12\x1e\n" +
 	"\bbase_url\x18\x11 \x01(\tH\x03R\abaseUrl\x88\x01\x01\x12*\n" +
 	"\x0emodel_override\x18\x12 \x01(\tH\x04R\rmodelOverride\x88\x01\x01\x12V\n" +
-	"\x10provider_backend\x18\x0e \x01(\v2+.agentgateway.dev.resource.BackendReferenceR\x0fproviderBackend\x12E\n" +
+	"\x10provider_backend\x18\x0e \x01(\v2+.agentgateway.dev.resource.BackendReferenceR\x0fproviderBackend\x12\x1a\n" +
+	"\btokenize\x18\x14 \x01(\bR\btokenize\x12E\n" +
 	"\x06openai\x18\x04 \x01(\v2+.agentgateway.dev.resource.AIBackend.OpenAIH\x00R\x06openai\x12E\n" +
 	"\x06gemini\x18\x05 \x01(\v2+.agentgateway.dev.resource.AIBackend.GeminiH\x00R\x06gemini\x12E\n" +
 	"\x06vertex\x18\x06 \x01(\v2+.agentgateway.dev.resource.AIBackend.VertexH\x00R\x06vertex\x12N\n" +

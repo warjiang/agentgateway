@@ -1,0 +1,57 @@
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: openai-tokenize
+  namespace: default
+spec:
+  ai:
+    groups:
+    - providers:
+      - name: counted
+        openai:
+          model: "deepseek-v4-flash"
+        host: llm.example.com
+        port: 443
+        tokenize: true
+      - name: not-counted
+        openai:
+          model: "gpt-4o-mini"
+---
+# Output
+output:
+- gateway:
+    Name: basic
+    Namespace: default
+  resource:
+    backend:
+      ai:
+        providerGroups:
+        - providers:
+          - hostOverride:
+              host: llm.example.com
+              port: 443
+            name: counted
+            openai:
+              model: deepseek-v4-flash
+            tokenize: true
+          - name: not-counted
+            openai:
+              model: gpt-4o-mini
+      key: default/openai-tokenize
+      name:
+        name: openai-tokenize
+        namespace: default
+status:
+- apiVersion: agentgateway.dev/v1alpha1
+  kind: AgentgatewayBackend
+  metadata:
+    name: openai-tokenize
+    namespace: default
+  spec: null
+  status:
+    conditions:
+    - lastTransitionTime: fake
+      message: Backend successfully accepted
+      reason: Accepted
+      status: "True"
+      type: Accepted

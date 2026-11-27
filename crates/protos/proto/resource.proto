@@ -2089,6 +2089,10 @@ message AIBackend {
     optional string model_override = 18;
     // Used by the AgentgatewayBackend API. It may not be combined with endpoint overrides.
     BackendReference provider_backend = 14;
+    // Count input tokens before forwarding the request. The count is used for
+    // token rate limits, and as the input usage when the provider reports none
+    // (for example, a stream the client closed before the final usage chunk).
+    bool tokenize = 20;
     oneof provider {
       OpenAI openai = 4;
       Gemini gemini = 5;

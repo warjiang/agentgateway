@@ -511,6 +511,11 @@ func (in *AgentgatewayModelSpec) DeepCopyInto(out *AgentgatewayModelSpec) {
 		*out = new(LongString)
 		**out = **in
 	}
+	if in.Tokenize != nil {
+		in, out := &in.Tokenize, &out.Tokenize
+		*out = new(bool)
+		**out = **in
+	}
 	if in.Policies != nil {
 		in, out := &in.Policies, &out.Policies
 		*out = new(ModelPolicies)
@@ -3882,6 +3887,11 @@ func (in *LLMProvider) DeepCopyInto(out *LLMProvider) {
 		in, out := &in.Custom, &out.Custom
 		*out = new(CustomProvider)
 		(*in).DeepCopyInto(*out)
+	}
+	if in.Tokenize != nil {
+		in, out := &in.Tokenize, &out.Tokenize
+		*out = new(bool)
+		**out = **in
 	}
 }
 

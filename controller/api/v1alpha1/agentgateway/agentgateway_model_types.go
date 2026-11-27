@@ -110,6 +110,14 @@ type AgentgatewayModelSpec struct {
 	// +optional
 	BaseURL *LongString `json:"baseURL,omitempty"`
 
+	// Count input tokens before forwarding each request, with the model's own
+	// vocabulary when it is known. The count is used for token rate limits, and as
+	// the input usage when the provider reports none, for example when a client
+	// closes a stream before the final usage chunk. Counting costs CPU on every
+	// request. Defaults to false.
+	// +optional
+	Tokenize *bool `json:"tokenize,omitempty"`
+
 	// Policies applied to this concrete model.
 	// +optional
 	Policies *ModelPolicies `json:"policies,omitempty"`
