@@ -229,7 +229,17 @@ subtle = "2"
 sync_wrapper = "1"
 tempfile = "3.27"
 thiserror = "2.0"
-tiktoken = { version = "5.0.1", default-features = false, features = ["vocab-o200k_base"] }
+# Vocabularies beyond o200k are selected per model in crates/llm/src/tokenizer.rs.
+tiktoken = { version = "5.0.1", default-features = false, features = [
+    "vocab-o200k_base",
+    "vocab-deepseek_v3",
+    "vocab-glm4",
+    "vocab-glm5",
+    "vocab-kimi_k2",
+    "vocab-minimax_m2",
+    "vocab-qwen2",
+    "vocab-qwen3_5",
+] }
 tokio = { version = "1.53", features = ["full", "macros", "sync"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["tls12", "logging"] }
 tokio-stream = { version = "0.1", features = ["net", "sync"] }
@@ -251,6 +261,7 @@ tracing-subscriber = { version = "0.3", features = [
     "json",
 ] }
 twox-hash = { version = "2.1", default-features = false, features = ["std", "xxhash3_64"] }
+unicode-normalization = "0.1"
 url = "2.5"
 uuid = { version = "1.23", features = ["v4", "v7"] }
 wiremock = { version = "0.6", features = ["tls"] }

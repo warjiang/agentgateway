@@ -43,6 +43,7 @@ tiktoken.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
+unicode-normalization.workspace = true
 vector-map.workspace = true
 
 [dev-dependencies]
