@@ -1,0 +1,128 @@
+name: Fork images
+
+# Builds the data plane and controller images of this branch into the fork's GHCR, to try
+# changes on a real cluster before they go upstream. Fork-only; not meant for upstream.
+#
+# Images:
+#   ghcr.io/<owner>/agentgateway:<tag>   ghcr.io/<owner>/controller:<tag>
+# where <tag> is `fork-<short sha>`, also pushed as `fork-latest`.
+
+on:
+  push:
+    branches:
+    - ci/fork-images
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Cargo profile for the data plane (release uses LTO and is much slower)'
+        required: false
+        default: quick-release
+        type: choice
+        options:
+        - quick-release
+        - release
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [agentgateway, controller]
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+    - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      with:
+        persist-credentials: false
+
+    - name: Set tag
+      run: |
+        echo "TAG=fork-${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+        echo "VERSION=0.0.0-fork.${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+
+    - name: Login to GitHub Container Registry
+      uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+    - name: Build and push data plane
+      if: matrix.image == 'agentgateway'
+      uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      with:
+        context: .
+        build-args: |
+          VERSION=${{ env.VERSION }}
+          GIT_REVISION=${{ github.sha }}
+          PROFILE=${{ inputs.profile || 'quick-release' }}
+        platforms: linux/${{ matrix.arch }}
+        tags: ${{ env.REGISTRY }}/agentgateway:${{ env.TAG }}-${{ matrix.arch }}
+        cache-from: type=gha,scope=agentgateway-${{ matrix.arch }}
+        cache-to: type=gha,mode=max,scope=agentgateway-${{ matrix.arch }}
+        push: true
+
+    - name: Set up Go
+      if: matrix.image == 'controller'
+      uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
+      with:
+        go-version-file: go.mod
+        cache: false
+
+    - name: Build controller binary
+      if: matrix.image == 'controller'
+      working-directory: controller
+      run: |
+        CGO_ENABLED=0 GOARCH=${{ matrix.arch }} GOOS=linux go build -trimpath -tags=disable_pgv,agent \
+          -ldflags="-X github.com/agentgateway/agentgateway/controller/pkg/version.Version=${VERSION} -s -w" \
+          -o _output/pkg/agentgateway/agentgateway-linux-${{ matrix.arch }} \
+          ./cmd/agentgateway
+        cp cmd/agentgateway/Dockerfile.agentgateway _output/pkg/agentgateway/
+
+    - name: Build and push controller
+      if: matrix.image == 'controller'
+      uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      with:
+        context: controller/_output/pkg/agentgateway
+        file: controller/_output/pkg/agentgateway/Dockerfile.agentgateway
+        build-args: |
+          GOARCH=${{ matrix.arch }}
+        platforms: linux/${{ matrix.arch }}
+        tags: ${{ env.REGISTRY }}/controller:${{ env.TAG }}-${{ matrix.arch }}
+        push: true
+
+  manifest:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Login to GitHub Container Registry
+      uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+    - name: Create multi-arch manifests
+      run: |
+        TAG="fork-${GITHUB_SHA::8}"
+        for image in agentgateway controller; do
+          docker buildx imagetools create \
+            -t "${REGISTRY}/${image}:${TAG}" \
+            -t "${REGISTRY}/${image}:fork-latest" \
+            "${REGISTRY}/${image}:${TAG}-amd64" \
+            "${REGISTRY}/${image}:${TAG}-arm64"
+          docker buildx imagetools inspect "${REGISTRY}/${image}:${TAG}"
+        done
