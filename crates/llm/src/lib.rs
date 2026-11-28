@@ -468,6 +468,10 @@ pub struct LLMResponse {
 	pub count_tokens: Option<u64>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub output_tokens: Option<u64>,
+	/// The gateway counted the usage itself because the provider did not report it, for example
+	/// when the client closed a stream before the final usage chunk.
+	#[serde(skip_serializing_if = "std::ops::Not::not")]
+	pub usage_estimated: bool,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub output_image_tokens: Option<u64>,
 	#[serde(skip_serializing_if = "Option::is_none")]
@@ -625,11 +629,30 @@ pub trait StreamingUsageReporter: Send {
 
 pub struct StreamingUsageGuard {
 	reporter: Box<dyn StreamingUsageReporter>,
+	/// Output text forwarded so far. Kept only when the request was tokenized, to estimate output
+	/// tokens if the stream ends without the provider's usage.
+	output: Option<String>,
 }
 
 impl StreamingUsageGuard {
 	pub fn new(reporter: Box<dyn StreamingUsageReporter>) -> Self {
-		Self { reporter }
+		Self {
+			reporter,
+			output: None,
+		}
+	}
+
+	/// Keep the streamed output, so that a stream without usage still reports an estimate.
+	pub fn estimate_missing_usage(mut self) -> Self {
+		self.output = Some(String::new());
+		self
+	}
+
+	/// Records generated text (content, reasoning, or tool calls) as it is streamed.
+	pub fn record_output(&mut self, text: &str) {
+		if let Some(output) = self.output.as_mut() {
+			output.push_str(text);
+		}
 	}
 
 	pub fn update(&self, mut f: impl FnMut(&mut LLMInfo)) {
@@ -638,6 +661,23 @@ impl StreamingUsageGuard {
 
 	pub fn report_usage(&mut self) {
 		self.reporter.report_usage();
+	}
+}
+
+impl Drop for StreamingUsageGuard {
+	// Runs before the reporter is dropped, so the estimate is in place when it reports.
+	fn drop(&mut self) {
+		let Some(output) = self.output.take() else {
+			return;
+		};
+		self.reporter.update(&mut |info| {
+			if info.response.output_tokens.is_some() {
+				return;
+			}
+			info.response.output_tokens =
+				Some(tokenizer::count_text(&info.request.request_model, &output));
+			info.response.usage_estimated = true;
+		});
 	}
 }
 

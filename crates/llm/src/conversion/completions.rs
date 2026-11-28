@@ -1339,6 +1339,33 @@ pub fn passthrough_stream(
 	log_content: crate::LogContentFields,
 	resp: Response<Body>,
 ) -> Response<Body> {
+	/// Records the generated text of a delta, so an interrupted stream can still be counted.
+	fn record_delta_output(
+		log: &mut StreamingUsageGuard,
+		delta: &types::completions::typed::StreamResponseDelta,
+	) {
+		for text in [
+			delta.content.as_deref(),
+			delta.reasoning(),
+			delta.refusal.as_deref(),
+		]
+		.into_iter()
+		.flatten()
+		{
+			log.record_output(text);
+		}
+		for call in delta.tool_calls.iter().flatten() {
+			if let Some(function) = &call.function {
+				for text in [function.name.as_deref(), function.arguments.as_deref()]
+					.into_iter()
+					.flatten()
+				{
+					log.record_output(text);
+				}
+			}
+		}
+	}
+
 	#[derive(Default)]
 	struct PendingPassthroughToolCall {
 		id: Option<String>,
@@ -1394,6 +1421,9 @@ pub fn passthrough_stream(
 							&& let Some(delta) = f.choices.first().and_then(|c| c.delta.content.as_deref())
 						{
 							c.push_str(delta);
+						}
+						for choice in &f.choices {
+							record_delta_output(&mut log, &choice.delta);
 						}
 						if let Some(pending) = pending_tool_calls.as_mut()
 							&& let Some(deltas) = f.choices.first().and_then(|c| c.delta.tool_calls.as_ref())

@@ -492,6 +492,11 @@
           "format": "uint64",
           "minimum": 0
         },
+        "usageEstimated": {
+          "description": "Whether the gateway counted the token usage itself because the provider did not report it,\nfor example when the client closed a stream before the final usage chunk. Requires\n`tokenize` on the provider.",
+          "type": "boolean",
+          "default": false
+        },
         "outputImageTokens": {
           "description": "The number of image tokens in the output/completion.",
           "type": [

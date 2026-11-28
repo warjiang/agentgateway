@@ -729,6 +729,7 @@ impl ResponseType for Response {
 			input_text_tokens: self.lookup(lookups::INPUT_TEXT_TOKENS, |v| v.as_u64()),
 			input_audio_tokens: self.lookup(lookups::INPUT_AUDIO_TOKENS, |v| v.as_u64()),
 			output_tokens,
+			usage_estimated: false,
 			output_image_tokens: self.lookup(lookups::OUTPUT_IMAGE_TOKENS, |v| v.as_u64()),
 			output_text_tokens: self.lookup(lookups::OUTPUT_TEXT_TOKENS, |v| v.as_u64()),
 			output_audio_tokens: self.lookup(lookups::OUTPUT_AUDIO_TOKENS, |v| v.as_u64()),

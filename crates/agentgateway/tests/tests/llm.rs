@@ -158,6 +158,53 @@ async fn llm_openai_tokenize() {
 	assert_llm(io, llm_body!("requests/completions/basic.json"), want).await;
 }
 
+/// The provider streams content but never the usage chunk, as when the client disconnects before
+/// it arrives. With tokenize, the access log still carries counted usage, marked as estimated.
+#[tokio::test]
+async fn llm_openai_tokenize_estimates_stream_without_usage() {
+	let chunk = |content: &str| {
+		format!(
+			"data: {}\n\n",
+			json!({
+				"id": "chatcmpl-1",
+				"object": "chat.completion.chunk",
+				"created": 1,
+				"model": "gpt-4o-mini",
+				"choices": [{"index": 0, "delta": {"content": content}, "finish_reason": null}]
+			})
+		)
+	};
+	let stream = format!("{}{}data: [DONE]\n\n", chunk("你好，"), chunk("世界！"));
+	let mock = wiremock::MockServer::start().await;
+	wiremock::Mock::given(wiremock::matchers::path_regex("/.*"))
+		.respond_with(
+			wiremock::ResponseTemplate::new(200).set_body_raw(stream.into_bytes(), "text/event-stream"),
+		)
+		.mount(&mock)
+		.await;
+	let (_mock, _bind, io) = setup_llm_mock(
+		mock,
+		AIProvider::OpenAI(openai::Provider {
+			model_override: None,
+			moderation: None,
+		}),
+		true,
+		"{}",
+	);
+
+	let mut body: Value =
+		serde_json::from_slice(llm_body!("requests/completions/basic.json")).unwrap();
+	body["stream"] = json!(true);
+	// `replaceme` has no vocabulary of its own, so both sides are counted with o200k:
+	// 6 + 10 message tokens + 4 per message + 3, and 4 tokens for "你好，世界！".
+	let want = json!({
+		"gen_ai.usage.input_tokens": 27,
+		"gen_ai.usage.output_tokens": 4,
+		"agw.ai.usage.estimated": true
+	});
+	assert_llm(io, &serde_json::to_vec(&body).unwrap(), want).await;
+}
+
 const GEMINI_SIGNATURE: &str = "opaque-thought-signature";
 const GEMINI_SIGNATURE_CARRIER_PREFIX: &str = "agentgateway.gemini.thought-signature.v1:";
 

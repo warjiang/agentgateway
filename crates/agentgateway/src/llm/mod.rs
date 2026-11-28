@@ -3330,6 +3330,8 @@ impl AIProvider {
 		parts
 			.extensions
 			.insert(crate::cel::LLMContext::from_llm_info(llmresp.clone(), None));
+		// The request was counted, so a stream that ends without usage can be counted too.
+		let estimate_missing_usage = llmresp.request.input_tokens.is_some();
 		log.store(Some(llmresp));
 		let body = dtrace::TracingBody::maybe_wrap("llm raw response", body, buffer);
 		let ce = parts.headers.typed_get::<ContentEncoding>();
@@ -3380,7 +3382,11 @@ impl AIProvider {
 			vec![]
 		};
 
-		let logger = AmendOnDrop::new(log, response_policies, req_snapshot, model_catalog).into_llm();
+		let mut logger =
+			AmendOnDrop::new(log, response_policies, req_snapshot, model_catalog).into_llm();
+		if estimate_missing_usage {
+			logger = logger.estimate_missing_usage();
+		}
 		let stream_format = match self {
 			AIProvider::Bedrock(_) => "awsEventStream",
 			_ => "sseJson",

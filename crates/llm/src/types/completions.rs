@@ -330,6 +330,7 @@ impl ResponseType for Response {
 			}),
 
 			output_tokens: self.usage.as_ref().map(|u| u.output_tokens() as u64),
+			usage_estimated: false,
 			output_image_tokens: None,
 			output_text_tokens: None,
 			output_audio_tokens: self.usage.as_ref().and_then(|u| {

@@ -57,6 +57,11 @@ pub fn num_tokens<'a>(
 	tokens
 }
 
+/// Counts generated text, such as streamed output, with the model's vocabulary.
+pub fn count_text(model: &str, text: &str) -> u64 {
+	Vocabulary::for_model(model).count(text) as u64
+}
+
 /// Counts a JSON value as it would be serialized; strings are counted without quotes, matching
 /// OpenAI's string-encoded tool call arguments.
 fn count_json(vocab: &Vocabulary, value: &Value) -> usize {

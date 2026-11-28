@@ -1294,6 +1294,7 @@ impl ResponseType for Response {
 			input_text_tokens: None,
 			input_audio_tokens: None,
 			output_tokens: self.usage.as_ref().map(|u| u.output_tokens),
+			usage_estimated: false,
 			// Note: responses supports image generation, but it does not report image generation as tokens.
 			// Instead there is a cost based on the image parameters (https://platform.openai.com/docs/guides/image-generation#calculating-costs)
 			// which we do not currently emit.

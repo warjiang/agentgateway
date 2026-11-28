@@ -1994,6 +1994,129 @@ data: {"type":"message_stop"}
 		assert!(!llm_response.inter_chunk_latencies.is_empty());
 		assert!(llm_response.first_token.is_some());
 	}
+
+	const ESTIMATE_MODEL: &str = "deepseek-v4-flash";
+
+	/// A Chat Completions stream: a reasoning chunk, two content chunks and, optionally, the
+	/// provider's final usage chunk.
+	fn completion_frames(with_usage: bool) -> Vec<Result<Bytes, std::convert::Infallible>> {
+		let chunk = |choices: Value, usage: Value| {
+			let mut chunk = json!({
+				"id": "chatcmpl-1",
+				"object": "chat.completion.chunk",
+				"created": 1,
+				"model": ESTIMATE_MODEL,
+				"choices": choices,
+			});
+			if !usage.is_null() {
+				chunk["usage"] = usage;
+			}
+			format!("data: {chunk}\n\n")
+		};
+		let delta = |delta: Value| json!([{"index": 0, "delta": delta, "finish_reason": null}]);
+		let mut frames = vec![
+			chunk(
+				delta(json!({"role": "assistant", "reasoning_content": "先想一想。"})),
+				Value::Null,
+			),
+			chunk(delta(json!({"content": "你好，"})), Value::Null),
+			chunk(delta(json!({"content": "世界！"})), Value::Null),
+		];
+		if with_usage {
+			frames.push(chunk(
+				json!([]),
+				json!({"prompt_tokens": 10, "completion_tokens": 7, "total_tokens": 17}),
+			));
+		}
+		frames.push("data: [DONE]\n\n".to_string());
+		frames.into_iter().map(|f| Ok(Bytes::from(f))).collect()
+	}
+
+	/// Streams `frames` through the Chat Completions passthrough. With `read_frames`, the client
+	/// stops after that many frames, as if it disconnected.
+	async fn completions_passthrough_usage(
+		frames: Vec<Result<Bytes, std::convert::Infallible>>,
+		estimate: bool,
+		read_frames: Option<usize>,
+	) -> LLMResponse {
+		let info = Arc::new(Mutex::new(LLMInfo::new(
+			LLMRequest {
+				input_format: InputFormat::Completions,
+				cache_convention: CacheTokenConvention::pending(),
+				request_model: strng::literal!("deepseek-v4-flash"),
+				streaming: true,
+				input_tokens: Some(12),
+				..Default::default()
+			},
+			LLMResponse::default(),
+		)));
+		let mut log = StreamingUsageGuard::new(Box::new(TestStreamingReporter { info: info.clone() }));
+		if estimate {
+			log = log.estimate_missing_usage();
+		}
+		let response = crate::conversion::completions::passthrough_stream(
+			log,
+			crate::LogContentFields::default(),
+			http::Response::new(agent_http::Body::from_stream(futures_util::stream::iter(
+				frames,
+			))),
+		);
+		let mut body = response.into_body();
+		match read_frames {
+			None => {
+				body.collect().await.unwrap();
+			},
+			Some(n) => {
+				for _ in 0..n {
+					body.frame().await.unwrap().unwrap();
+				}
+				drop(body);
+			},
+		}
+		info.lock().unwrap().response.clone()
+	}
+
+	#[tokio::test]
+	async fn stream_with_usage_is_not_estimated() {
+		let resp = completions_passthrough_usage(completion_frames(true), true, None).await;
+		assert_eq!(resp.output_tokens, Some(7));
+		assert!(!resp.usage_estimated);
+	}
+
+	#[tokio::test]
+	async fn stream_without_usage_is_estimated() {
+		let resp = completions_passthrough_usage(completion_frames(false), true, None).await;
+		assert_eq!(
+			resp.output_tokens,
+			Some(crate::tokenizer::count_text(
+				ESTIMATE_MODEL,
+				"先想一想。你好，世界！"
+			))
+		);
+		assert!(resp.usage_estimated);
+	}
+
+	#[tokio::test]
+	async fn interrupted_stream_counts_forwarded_output() {
+		// The client reads the reasoning chunk and the first content chunk, then disconnects before
+		// the usage chunk.
+		let resp = completions_passthrough_usage(completion_frames(true), true, Some(2)).await;
+		assert_eq!(
+			resp.output_tokens,
+			Some(crate::tokenizer::count_text(
+				ESTIMATE_MODEL,
+				"先想一想。你好，"
+			))
+		);
+		assert!(resp.usage_estimated);
+	}
+
+	#[tokio::test]
+	async fn missing_usage_is_left_unset_without_tokenize() {
+		let resp = completions_passthrough_usage(completion_frames(true), false, Some(2)).await;
+		assert_eq!(resp.output_tokens, None);
+		assert!(!resp.usage_estimated);
+	}
 }
 
 #[test]

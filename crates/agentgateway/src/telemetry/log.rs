@@ -2075,6 +2075,14 @@ impl Drop for DropOnLog {
 						.and_then(|l| l.output_tokens)
 						.map(Into::into),
 				),
+				// Only set when the gateway counted the usage itself.
+				(
+					"agw.ai.usage.estimated",
+					llm_response
+						.as_ref()
+						.filter(|l| l.usage_estimated)
+						.map(|_| true.into()),
+				),
 				// Not part of official semconv
 				(
 					"gen_ai.usage.reasoning_tokens",
